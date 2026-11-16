@@ -24,6 +24,7 @@ import struct
 import re
 import time
 import subprocess
+import traceback
 from minidump.generate_cmm import run_from_ramparser
 from optparse import OptionParser, OptionValueError
 
@@ -31,6 +32,21 @@ import parser_util
 from ramdump import RamDump
 from dcc_sram_parser import dcc_sram_parser_func
 from print_out import print_out_str, set_outfile, print_out_section, print_out_exception, flush_outfile
+
+
+def print_exception_details(exc):
+    """Write the concrete exception and traceback to the ramparser output."""
+    print_out_str('!!! Python exception: {0}: {1}'.format(
+        type(exc).__name__, str(exc)))
+    tb = traceback.extract_tb(exc.__traceback__)
+    if tb:
+        frame = tb[-1]
+        print_out_str('!!! Exception location: {0}:{1} in {2}'.format(
+            frame.filename, frame.lineno, frame.name))
+    for line in traceback.format_exception(type(exc), exc, exc.__traceback__):
+        for output_line in line.rstrip().splitlines():
+            print_out_str(output_line)
+
 
 import gdbmi
 
@@ -713,9 +729,11 @@ if __name__ == '__main__':
         with print_out_section(p.cls.__name__):
             try:
                 p.cls(dump).parse()
-            except:
+            except Exception as exc:
+                # Emit the concrete exception before the traceback so wrappers
+                # and ATT logs cannot reduce the failure to just "Exception".
                 print_out_str('!!! Exception while running {0}'.format(p.cls.__name__))
-                print_out_exception()
+                print_exception_details(exc)
                 sys.stderr.write("FAILED! ")
         sys.stderr.write("%fs\n" % (time.time() - before))
         sys.stderr.flush()
@@ -730,12 +748,12 @@ if __name__ == '__main__':
         print_out_str('\n--------- begin RDDM extraction ---------\n')
         try:
             dump.get_rddm_dump(options.outdir)
-        except:
+        except Exception as exc:
             print_out_str('RDDM Error !!! RDDM_EXTRACTION FAILED : Exception while extracting FW Bins')
+            print_exception_details(exc)
             dump.gdbmi.close()
             dump.gdbmi = gdbmi.GdbMI(dump.gdb_path, dump.vmlinux)
             dump.gdbmi.open()
-            print_out_exception()
             sys.stderr.write("FAILED! ")
         print_out_str('\n--------- end RDDM extraction ---------\n')
         sys.stderr.write("%fs\n" % (time.time() - before))
