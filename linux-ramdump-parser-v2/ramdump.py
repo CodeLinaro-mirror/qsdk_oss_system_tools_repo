@@ -1815,9 +1815,10 @@ class RamDump():
                             shutil.rmtree(dump_path)
 
                         dump_data_vaddr = seg_info_address + dump_data_vaddr_off
+                        nentries = self.read_structure_field(seg_info_address, "struct cnss_plat_data", "ramdump_info_v2.dump_data.nentries")
 
-                        self.__dump_rddm_segments(dump_data_vaddr, dump_path, dump_device_id, None, True)
-                        self.__dump_rddm_segments(dump_data_vaddr, dump_path, dump_device_id, None, False)
+                        self.__dump_rddm_segments(dump_data_vaddr, dump_path, dump_device_id, nentries, True)
+                        self.__dump_rddm_segments(dump_data_vaddr, dump_path, dump_device_id, nentries, False)
 
                     if (self.isELF64()):
                         #seg_info will store the base address of plat_env
